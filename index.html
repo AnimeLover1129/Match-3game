@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Billions Match-3</title>
+<style>
+html,body{margin:0;padding:0;height:100%;background:#000;color:#fff;font-family:sans-serif;overflow:hidden;}
+body{background:url('background.jpg') center/cover no-repeat;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+#startScreen,#levelClear,#gameOver{position:absolute;inset:0;background:rgba(0,0,0,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;visibility:hidden;}
+#startScreen.active,#levelClear.active,#gameOver.active{visibility:visible;}
+#logo{width:160px;filter:drop-shadow(0 0 10px #0ff);margin-bottom:10px;}
+#game{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);gap:4px;width:90vmin;height:90vmin;max-width:480px;max-height:480px;}
+.tile{width:100%;aspect-ratio:1/1;border-radius:10%;transition:transform .25s ease,opacity .25s ease;cursor:pointer;box-shadow:0 0 8px rgba(0,255,255,.3);}
+.fade{opacity:0;transform:scale(.5);}
+#hud{margin-top:10px;text-shadow:0 0 10px #0ff;}
+#handles{position:absolute;bottom:8px;right:10px;font-size:12px;opacity:.7;text-align:right;}
+.spark{position:absolute;width:4px;height:4px;background:#0ff;border-radius:50%;animation:spark 2.5s linear infinite;}
+@keyframes spark{0%{opacity:1;transform:translateY(0) scale(1);}100%{opacity:0;transform:translateY(-200px) scale(0);}}
+button{background:#0ff;color:#000;border:none;border-radius:8px;padding:10px 20px;font-weight:bold;margin-top:20px;}
+button:hover{background:#0cc;}
+</style>
+</head>
+<body>
+<img id="logo" src="logo.png" alt="Logo" />
+<div id="game"></div>
+<div id="hud"><div>Score: <span id="score">0</span> | Moves: <span id="moves">30</span> | Level: <span id="level">1</span></div></div>
+<div id="handles">X: @UrChitresh<br>DC: @anime._lover</div>
+
+<div id="startScreen" class="active"><h1>Tap to Start</h1><button onclick="startGame()">Start</button></div>
+<div id="levelClear"><h1 style="color:#0ff;text-shadow:0 0 20px #0ff;">LEVEL CLEARED!</h1><button onclick="nextLevel()">Next Level</button></div>
+<div id="gameOver"><h1>🎉 YOU BEAT THE GAME!</h1><button onclick="restart()">Restart</button></div>
+
+<audio id="bgm" src="bgmusic.mp3" loop></audio>
+<audio id="swapSfx" src="https://cdn.jsdelivr.net/gh/jshawl/AudioFX/sounds/pop.mp3"></audio>
+<audio id="matchSfx" src="https://cdn.jsdelivr.net/gh/jshawl/AudioFX/sounds/bling.mp3"></audio>
+<audio id="levelClearSfx" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg"></audio>
+
+<script>
+const size=8,imgs=[...Array(8)].map((_,i)=>`nft${i+1}.png`);
+let grid=[],sel=null,score=0,moves=30,level=1,target=1000;
+const g=document.getElementById('game'),sE=document.getElementById('score'),
+mE=document.getElementById('moves'),lE=document.getElementById('level'),
+bgm=document.getElementById('bgm'),swapS=document.getElementById('swapSfx'),
+matchS=document.getElementById('matchSfx'),clearS=document.getElementById('levelClearSfx');
+function newTile(){const t=document.createElement('img');t.src=imgs[Math.floor(Math.random()*imgs.length)];
+t.className='tile';t.onclick=()=>clickTile(t);return t;}
+function build(){g.innerHTML='';grid=[];for(let i=0;i<size*size;i++){const t=newTile();g.appendChild(t);grid.push(t);}}
+function clickTile(t){if(sel===null){sel=t;t.style.transform='scale(1.2)';}else if(sel===t){t.style.transform='';sel=null;}else{swap(sel,t);sel.style.transform='';sel=null;}}
+function idx(t){return grid.indexOf(t);}
+function swap(a,b){swapS.play();const sa=a.src; a.src=b.src; b.src=sa; moves--;mE.textContent=moves;setTimeout(check,250);}
+function check(){
+let matched=new Set();
+for(let r=0;r<size;r++){for(let c=0;c<size-2;c++){const i=r*size+c;if(grid[i].src===grid[i+1].src&&grid[i].src===grid[i+2].src)matched.add(i).add(i+1).add(i+2);}}
+for(let c=0;c<size;c++){for(let r=0;r<size-2;r++){const i=r*size+c;if(grid[i].src===grid[i+size].src&&grid[i].src===grid[i+2*size].src)matched.add(i).add(i+size).add(i+2*size);}}
+if(matched.size){matchS.play();score+=matched.size*10;sE.textContent=score;matched.forEach(i=>grid[i].classList.add('fade'));
+setTimeout(()=>{matched.forEach(i=>{grid[i].classList.remove('fade');grid[i].src=imgs[Math.floor(Math.random()*imgs.length)];});check();},250);}
+else if(score>=target){levelClear();}
+else if(moves<=0){end();}
+}
+function levelClear(){clearS.play();document.getElementById('levelClear').classList.add('active');bgm.pause();sparkles();}
+function sparkles(){for(let i=0;i<20;i++){const sp=document.createElement('div');sp.className='spark';sp.style.left=Math.random()*window.innerWidth+'px';sp.style.top=window.innerHeight+'px';sp.style.background=`hsl(${Math.random()*360},100%,60%)`;document.body.appendChild(sp);setTimeout(()=>sp.remove(),2500);}}
+function nextLevel(){document.getElementById('levelClear').classList.remove('active');level++;if(level>10){document.getElementById('gameOver').classList.add('active');return;}
+target*=2;moves=Math.max(10,30-level*2);score=0;sE.textContent=score;mE.textContent=moves;lE.textContent=level;bgm.play();build();}
+function end(){document.getElementById('gameOver').classList.add('active');bgm.pause();}
+function restart(){document.getElementById('gameOver').classList.remove('active');level=1;target=1000;moves=30;score=0;startGame();}
+function startGame(){document.getElementById('startScreen').classList.remove('active');bgm.play();build();score=0;moves=30;level=1;target=1000;sE.textContent=score;mE.textContent=moves;lE.textContent=level;}
+</script>
+</body>
+</html>
